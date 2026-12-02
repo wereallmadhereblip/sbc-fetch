@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S node --no-opt
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
@@ -701,110 +701,40 @@ function renderPageFrame(cfg, elapsed, frameCount, box, theme) {
   if (cfg.pageStyle === 'matrix-rain') {
     const W = innerW - 2;
     const H = rows;
-    const bCol = `\x1b[38;5;${theme.gradient[Math.floor(theme.gradient.length / 2)]}m`;
-    const glyphs = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789Z:・."=*+-<>¦｜';
+    const bCol = '\x1b[38;5;40m';
+    const glyphs = Array.from('ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789Z:."=*+-<>¦');
+    const gLen = glyphs.length;
 
     if (!renderPageFrame.rainState || renderPageFrame.rainState.W !== W || renderPageFrame.rainState.H !== H) {
-      const RAW_FONT = {
-        A: [' ███ ', '█   █', '█████', '█   █', '█   █'],
-        B: ['████ ', '█   █', '████ ', '█   █', '████ '],
-        C: [' ████', '█    ', '█    ', '█    ', ' ████'],
-        D: ['████ ', '█   █', '█   █', '█   █', '████ '],
-        E: ['█████', '█    ', '████ ', '█    ', '█████'],
-        F: ['█████', '█    ', '████ ', '█    ', '█    '],
-        G: [' ████', '█    ', '█ ███', '█   █', ' ████'],
-        H: ['█   █', '█   █', '█████', '█   █', '█   █'],
-        I: ['█████', '  █  ', '  █  ', '  █  ', '█████'],
-        J: ['   ██', '    █', '    █', '█   █', ' ███ '],
-        K: ['█   █', '█  █ ', '███  ', '█  █ ', '█   █'],
-        L: ['█    ', '█    ', '█    ', '█    ', '█████'],
-        M: ['█   █', '██ ██', '█ █ █', '█   █', '█   █'],
-        N: ['█   █', '██  █', '█ █ █', '█  ██', '█   █'],
-        O: [' ███ ', '█   █', '█   █', '█   █', ' ███ '],
-        P: ['████ ', '█   █', '████ ', '█    ', '█    '],
-        Q: [' ███ ', '█   █', '█ █ █', '█  ██', ' ████'],
-        R: ['████ ', '█   █', '████ ', '█  █ ', '█   █'],
-        S: [' ████', '█    ', ' ███ ', '    █', '████ '],
-        T: ['█████', '  █  ', '  █  ', '  █  ', '  █  '],
-        U: ['█   █', '█   █', '█   █', '█   █', ' ███ '],
-        V: ['█   █', '█   █', '█   █', ' █ █ ', '  █  '],
-        W: ['█   █', '█   █', '█ █ █', '██ ██', '█   █'],
-        X: ['█   █', ' █ █ ', '  █  ', ' █ █ ', '█   █'],
-        Y: ['█   █', ' █ █ ', '  █  ', '  █  ', '  █  '],
-        Z: ['█████', '   █ ', '  █  ', ' █   ', '█████'],
-        '0': [' ███ ', '█  ██', '█ █ █', '██  █', ' ███ '],
-        '1': ['  █  ', ' ██  ', '  █  ', '  █  ', '█████'],
-        '2': ['████ ', '    █', ' ███ ', '█    ', '█████'],
-        '3': ['████ ', '    █', ' ███ ', '    █', '████ '],
-        '4': ['█   █', '█   █', '█████', '    █', '    █'],
-        '5': ['█████', '█    ', '████ ', '    █', '████ '],
-        '6': [' ████', '█    ', '████ ', '█   █', ' ███ '],
-        '7': ['█████', '    █', '   █ ', '  █  ', '  █  '],
-        '8': [' ███ ', '█   █', ' ███ ', '█   █', ' ███ '],
-        '9': [' ███ ', '█   █', ' ████', '    █', ' ███ '],
-        '-': ['     ', '     ', '█████', '     ', '     '],
-        '_': ['     ', '     ', '     ', '     ', '█████'],
-        '!': ['  █  ', '  █  ', '  █  ', '     ', '  █  '],
-        ' ': ['   ', '   ', '   ', '   ', '   ']
-      };
-
-      const userStr = (process.env.USER || process.env.LOGNAME || 'USER').toUpperCase().slice(0, 14);
-      const renderBig = (txt) => {
-        const glyphsArr = txt.split('').map(ch => RAW_FONT[ch] || RAW_FONT[' ']);
-        return Array.from({ length: 5 }, (_, r) => glyphsArr.map(g => g[r]).join(' ').trimEnd());
-      };
-
-      const bigTop = renderBig('WELCOME BACK');
-      const bigUser = renderBig(userStr);
-      const welcomeGrid = Array.from({ length: H }, () => Array(W).fill(' '));
-      const welcomeCol = Array.from({ length: H }, () => Array(W).fill(''));
-      const startY = Math.max(1, Math.floor((H - 12) / 2));
-
-      const stampBanner = (bannerRows, yOff, ansi) => {
-        for (let ri = 0; ri < bannerRows.length; ri++) {
-          const y = startY + yOff + ri;
-          if (y < 0 || y >= H) continue;
-          const line = bannerRows[ri];
-          const startX = Math.max(0, Math.floor((W - line.length) / 2));
-          for (let ci = 0; ci < line.length && startX + ci < W; ci++) {
-            if (line[ci] !== ' ') {
-              welcomeGrid[y][startX + ci] = line[ci];
-              welcomeCol[y][startX + ci] = ansi;
-            }
-          }
+      const userStr = (process.env.USER || process.env.LOGNAME || 'USER').toUpperCase().slice(0, 16);
+      const midY = Math.max(2, Math.floor(H / 2) - 1);
+      const welGrid = Array.from({ length: H }, () => Array(W).fill(' '));
+      const welCol = Array.from({ length: H }, () => Array(W).fill(''));
+      const stampWel = (str, y, ansi) => {
+        if (y < 0 || y >= H) return;
+        const sx = Math.max(0, Math.floor((W - str.length) / 2));
+        for (let i = 0; i < str.length && sx + i < W; i++) {
+          if (str[i] !== ' ') { welGrid[y][sx + i] = str[i]; welCol[y][sx + i] = ansi; }
         }
       };
+      stampWel('W E L C O M E   B A C K', midY, '\x1b[1;38;5;46m');
+      stampWel(userStr.split('').join(' '), midY + 2, '\x1b[1;38;5;120m');
 
-      stampBanner(bigTop, 0, '\x1b[1;38;2;120;255;155m');
-      stampBanner(bigUser, 7, '\x1b[1;38;2;240;255;245m');
-      let rawFf = '';
-      try {
-        rawFf = execSync('fastfetch --pipe false --logo-padding-left 1', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      } catch {
-        try {
-          rawFf = execSync('fastfetch', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-        } catch {
-          rawFf = '\x1b[1;32mfastfetch not found in PATH.\x1b[0m';
-        }
-      }
+      let rawFf = renderPageFrame.cachedFastfetchRaw || '\x1b[1;32mfastfetch not found.\x1b[0m';
       rawFf = rawFf.replace(/\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)/g, '');
       const realShell = (process.env.SHELL || 'bash').split('/').pop();
       const realTerm = process.env.TERM_PROGRAM || process.env.WT_SESSION ? 'Windows Terminal' : (process.env.TERM || 'xterm-256color');
-      rawFf = rawFf.replace(/(Shell:\x1b\[0m\s*)node\b/g, `$1${realShell}`);
-      rawFf = rawFf.replace(/(Terminal:\x1b\[0m)\s*$/gm, `$1 ${realTerm}`);
+      rawFf = rawFf.replace(/(Shell:\x1b\[0m\s*)node\b/g, `$1${realShell}`).replace(/(Terminal:\x1b\[0m)\s*$/gm, `$1 ${realTerm}`);
 
       const vGrid = Array.from({ length: H }, () => Array(W).fill(' '));
       const vCol = Array.from({ length: H }, () => Array(W).fill(''));
       let r = 0, c = 0, curAnsi = '';
-      const tokens = rawFf.split(/(\x1b\[[0-9;?]*[A-Za-z])/);
-      for (const tok of tokens) {
+      for (const tok of rawFf.split(/(\x1b\[[0-9;?]*[A-Za-z])/)) {
         if (!tok) continue;
         if (tok.startsWith('\x1b[')) {
           const m = tok.match(/^\x1b\[([0-9;?]*)([A-Za-z])$/);
           if (!m) continue;
-          const pStr = m.at(1) || '', cmd = m.at(2);
-          const nums = pStr.split(';').map(n => parseInt(n, 10) || 0);
-          const n0 = nums.at(0) || 0, n1 = nums.at(1) || 0;
+          const pStr = m.at(1) || '', cmd = m.at(2), nums = pStr.split(';').map(n => parseInt(n, 10) || 0), n0 = nums.at(0) || 0, n1 = nums.at(1) || 0;
           if (cmd === 'm') curAnsi = (pStr === '' || pStr === '0') ? '' : (curAnsi + tok);
           else if (cmd === 'A') r = Math.max(0, r - (n0 || 1));
           else if (cmd === 'B') r = Math.min(H - 1, r + (n0 || 1));
@@ -816,10 +746,7 @@ function renderPageFrame(cfg, elapsed, frameCount, box, theme) {
           for (const ch of tok) {
             if (ch === '\r') c = 0;
             else if (ch === '\n') { r++; c = 0; }
-            else if (ch >= ' ') {
-              if (r >= 0 && r < H && c >= 0 && c < W) { vGrid[r][c] = ch; vCol[r][c] = curAnsi; }
-              c++;
-            }
+            else if (ch >= ' ') { if (r >= 0 && r < H && c >= 0 && c < W) { vGrid[r][c] = ch; vCol[r][c] = curAnsi; } c++; }
           }
         }
       }
@@ -827,11 +754,7 @@ function renderPageFrame(cfg, elapsed, frameCount, box, theme) {
       const usedRows = vGrid.reduce((acc, rowArr, idx) => rowArr.some(ch => ch !== ' ') ? idx + 1 : acc, 0);
       const topPad = Math.max(0, Math.floor((H - usedRows) / 2));
       let maxUsedCol = 0;
-      for (let ri = 0; ri < usedRows; ri++) {
-        for (let ci = W - 1; ci >= 0; ci--) {
-          if (vGrid[ri][ci] !== ' ') { if (ci + 1 > maxUsedCol) maxUsedCol = ci + 1; break; }
-        }
-      }
+      for (let ri = 0; ri < usedRows; ri++) for (let ci = W - 1; ci >= 0; ci--) if (vGrid[ri][ci] !== ' ') { if (ci + 1 > maxUsedCol) maxUsedCol = ci + 1; break; }
       const leftPad = Math.max(0, Math.floor((W - maxUsedCol) / 2));
       const ffGrid = Array.from({ length: H }, () => Array(W).fill(' '));
       const ffCol = Array.from({ length: H }, () => Array(W).fill(''));
@@ -842,145 +765,166 @@ function renderPageFrame(cfg, elapsed, frameCount, box, theme) {
         }
       }
 
-      const cellGlyph = Array.from({ length: H }, () =>
-        Array.from({ length: W }, () => glyphs[(Math.random() * glyphs.length) | 0])
+      const makeDropParticles = (grid, colGrid, startDelay, colStagger, dropSpeedBase) => {
+        const list = [];
+        for (let x = 0; x < W; x++) {
+          let firstY = -1;
+          for (let y = 0; y < H; y++) if (grid[y][x] !== ' ') { firstY = y; break; }
+          if (firstY < 0) continue;
+          const waveJitter = ((x * 19 + (x % 7) * 13) % 17) * 0.065;
+          const colDelay = startDelay + x * colStagger + waveJitter;
+          const colSpeed = (dropSpeedBase + ((x * 7) % 5) * 0.85) * speed;
+          for (let y = 0; y < H; y++) {
+            if (grid[y][x] !== ' ') {
+              const rowStagger = (y - firstY) * 0.045;
+              list.push({ x, targetY: y, y: -1.5 - (y - firstY) * 1.1, delay: colDelay + rowStagger, speed: colSpeed, char: grid[y][x], ansi: colGrid[y][x] || '\x1b[38;5;120m', lockedAt: -1, dissolveOrder: ((x * 13 + y * 29) % 100) / 100 });
+            }
+          }
+        }
+        return list;
+      };
+
+      const welParticles = makeDropParticles(welGrid, welCol, 0.15 / speed, 0.020 / speed, 8.5);
+      const ffParticles = makeDropParticles(ffGrid, ffCol, 6.2 / speed, 0.018 / speed, 8.8);
+      const ffBox = { minX: Math.max(0, leftPad - 1), maxX: Math.min(W - 1, leftPad + maxUsedCol), minY: Math.max(0, topPad), maxY: Math.min(H - 1, topPad + usedRows - 1) };
+      const streams = Array.from({ length: W }, (_, x) => (x % 2 === 0)
+        ? [{ y: -Math.random() * H * 1.4, speed: (7.0 + Math.random() * 4.5) * speed, len: 8 + ((Math.random() * 7) | 0), bright: true }]
+        : [{ y: Math.random() * H * 1.4, speed: (3.8 + Math.random() * 3.2) * speed, len: 6 + ((Math.random() * 6) | 0), bright: false }]
       );
-
-      const fgDrops = Array.from({ length: W }, (_, x) => ({
-        y: -Math.random() * H * 1.2 - (x % 5),
-        speed: (0.65 + Math.random() * 0.85) * speed,
-        len: Math.floor(7 + Math.random() * Math.max(9, H * 0.65))
-      }));
-
-      const bgDrops = Array.from({ length: W }, (_, x) => ({
-        y: Math.random() * H - (x % 7),
-        speed: (0.28 + Math.random() * 0.35) * speed,
-        len: Math.floor(9 + Math.random() * Math.max(10, H * 0.75))
-      }));
-
-      const revealedWelcome = Array.from({ length: H }, () => Uint8Array.from({ length: W }, () => 0));
-      const revealedFf = Array.from({ length: H }, () => Uint8Array.from({ length: W }, () => 0));
-      renderPageFrame.rainState = { W, H, cellGlyph, welcomeGrid, welcomeCol, ffGrid, ffCol, fgDrops, bgDrops, revealedWelcome, revealedFf, lastTick: elapsed };
+      const cellIdx = Uint8Array.from({ length: W * H }, () => (Math.random() * gLen) | 0);
+      const stateBuf = Int8Array.from({ length: W * H });
+      const charBuf = Array(W * H).fill(' ');
+      const ansiBuf = Array(W * H).fill('');
+      const PAL_BRIGHT = ['\x1b[1;38;5;255m', '\x1b[1;38;5;120m', '\x1b[38;5;46m', '\x1b[38;5;40m', '\x1b[38;5;34m', '\x1b[38;5;28m', '\x1b[38;5;22m'];
+      const PAL_DIM = ['\x1b[38;5;28m', '\x1b[38;5;22m', '\x1b[38;5;235m'];
+      renderPageFrame.rainState = { W, H, cellIdx, stateBuf, charBuf, ansiBuf, welParticles, ffParticles, ffBox, streams, PAL_BRIGHT, PAL_DIM, lastTick: elapsed };
     }
     const st = renderPageFrame.rainState;
-    const dt = Math.min(0.25, Math.max(0.01, elapsed - st.lastTick));
+    const dt = Math.min(0.05, Math.max(0.008, elapsed - st.lastTick));
     st.lastTick = elapsed;
 
-    const mutCount = Math.max(2, ((W * H) * 0.015) | 0);
-    for (let m = 0; m < mutCount; m++) {
-      const rx = (Math.random() * W) | 0;
-      const ry = (Math.random() * H) | 0;
-      st.cellGlyph[ry][rx] = glyphs[(Math.random() * glyphs.length) | 0];
-    }
-
-    const showWelcomePhase = elapsed < 3.4 / speed;
-    const welcomeSweep = elapsed >= 0.45 / speed && showWelcomePhase;
-    const ffSweep = elapsed >= 3.4 / speed;
+    const mutCount = Math.max(2, ((W * H) * 0.01) | 0);
+    for (let m = 0; m < mutCount; m++) st.cellIdx[(Math.random() * W * H) | 0] = (Math.random() * gLen) | 0;
 
     for (let x = 0; x < W; x++) {
-      const fg = st.fgDrops[x];
-      const prevHead = Math.floor(fg.y);
-      fg.y += fg.speed * 25 * dt;
-      const curHead = Math.floor(fg.y);
-
-      const sweepStart = Math.max(0, prevHead - 1);
-      const sweepEnd = Math.min(H - 1, curHead);
-      for (let y = sweepStart; y <= sweepEnd; y++) {
-        if (welcomeSweep && st.welcomeGrid[y][x] !== ' ') st.revealedWelcome[y][x] = 1;
-        if (ffSweep && st.ffGrid[y][x] !== ' ') st.revealedFf[y][x] = 1;
-      }
-
-      if (fg.y - fg.len > H + 2) {
-        fg.y = -Math.random() * (H * 0.5);
-        fg.speed = (0.65 + Math.random() * 0.85) * speed;
-        fg.len = Math.floor(7 + Math.random() * Math.max(9, H * 0.65));
-      }
-
-      const bg = st.bgDrops[x];
-      bg.y += bg.speed * 25 * dt;
-      if (bg.y - bg.len > H + 2) {
-        bg.y = -Math.random() * (H * 0.6);
-        bg.speed = (0.28 + Math.random() * 0.35) * speed;
-        bg.len = Math.floor(9 + Math.random() * Math.max(10, H * 0.75));
-      }
-    }
-
-    if (showWelcomePhase && elapsed >= 1.8 / speed) {
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (st.welcomeGrid[y][x] !== ' ') st.revealedWelcome[y][x] = 1;
-    }
-    if (elapsed >= 5.2 / speed) {
-      const scanRow = Math.min(H, Math.floor(((elapsed - 5.2 / speed) / (0.8 / speed)) * H));
-      for (let y = 0; y < scanRow; y++) for (let x = 0; x < W; x++) if (st.ffGrid[y][x] !== ' ') st.revealedFf[y][x] = 1;
-    }
-
-    const hasNear = (grid, rev, x, y) => {
-      if (rev[y][x] === 1 && grid[y][x] !== ' ') return true;
-      for (let dy = -1; dy <= 1; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= H) continue;
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx;
-          if (nx >= 0 && nx < W && rev[ny][nx] === 1 && grid[ny][nx] !== ' ') return true;
+      const colStreams = st.streams[x];
+      for (let si = 0; si < colStreams.length; si++) {
+        const s = colStreams[si];
+        s.y += s.speed * dt;
+        if (s.y - s.len > H + 1) {
+          s.y = -1 - Math.random() * (H * 0.4);
+          s.speed = (s.bright ? (7.5 + Math.random() * 4.5) : (3.2 + Math.random() * 2.8)) * speed;
+          s.len = (s.bright ? 10 : 8) + ((Math.random() * 9) | 0);
         }
       }
-      return false;
+    }
+
+    st.stateBuf.fill(0);
+    const stepDropList = (list, dissolveStart, dissolveDur) => {
+      if (!list.length) return false;
+      const fadeProg = elapsed > dissolveStart ? (elapsed - dissolveStart) / dissolveDur : -1;
+      if (fadeProg >= 1.35) { list.length = 0; return false; }
+      let anyLocked = false;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (fadeProg >= 0) {
+          const dDelta = fadeProg - p.dissolveOrder * 0.85;
+          if (dDelta > 0.42) continue;
+          if (dDelta > 0) {
+            const dropY = (p.targetY + dDelta * 12) | 0;
+            if (dropY >= 0 && dropY < H) {
+              const idx = dropY * W + p.x;
+              st.stateBuf[idx] = 2;
+              st.charBuf[idx] = glyphs[Math.abs((elapsed * 45 + p.x * 7 + dropY * 11) | 0) % gLen];
+              st.ansiBuf[idx] = dDelta < 0.2 ? '\x1b[38;5;34m' : '\x1b[38;5;22m';
+            }
+            continue;
+          }
+        }
+        if (p.lockedAt >= 0) {
+          anyLocked = true;
+          const idx = p.targetY * W + p.x, age = (elapsed - p.lockedAt) * speed;
+          st.stateBuf[idx] = 1;
+          if (age < 0.22) {
+            st.charBuf[idx] = glyphs[Math.abs((elapsed * 55 + p.x * 7 + p.targetY * 11) | 0) % gLen];
+            st.ansiBuf[idx] = '\x1b[1;38;5;46m';
+          } else {
+            st.charBuf[idx] = p.char;
+            st.ansiBuf[idx] = p.ansi;
+          }
+          continue;
+        }
+        if (elapsed < p.delay) continue;
+        p.y += p.speed * dt;
+        if (p.y >= p.targetY) {
+          p.y = p.targetY; p.lockedAt = elapsed; anyLocked = true;
+          const idx = p.targetY * W + p.x;
+          st.stateBuf[idx] = 1;
+          st.charBuf[idx] = glyphs[Math.abs((elapsed * 55 + p.x * 7 + p.targetY * 11) | 0) % gLen];
+          st.ansiBuf[idx] = '\x1b[1;38;5;255m';
+        } else {
+          const iy = p.y | 0;
+          if (iy >= 0 && iy < H) {
+            const idx = iy * W + p.x;
+            st.stateBuf[idx] = 2;
+            st.charBuf[idx] = glyphs[Math.abs((elapsed * 55 + p.x * 5 + iy * 9) | 0) % gLen];
+            st.ansiBuf[idx] = '\x1b[1;38;5;120m';
+          }
+          const ty = iy - 1;
+          if (ty >= 0 && ty < H && st.stateBuf[ty * W + p.x] === 0) {
+            const tidx = ty * W + p.x;
+            st.stateBuf[tidx] = 2;
+            st.charBuf[tidx] = glyphs[Math.abs((elapsed * 50 + p.x * 7 + ty * 11) | 0) % gLen];
+            st.ansiBuf[tidx] = '\x1b[38;5;46m';
+          }
+        }
+      }
+      return anyLocked;
     };
 
+    stepDropList(st.welParticles, 5.0 / speed, 1.3 / speed);
+    stepDropList(st.ffParticles, 14.5 / speed, 1.8 / speed);
+
     const lines = [`${bCol}${box.tl}${box.h.repeat(innerW)}${box.tr}${rst}`];
-
     for (let y = 0; y < H; y++) {
-      let rowStr = '';
-      let lastAnsi = '';
+      let rowStr = '', lastAnsi = '';
+      const rowOff = y * W;
       for (let x = 0; x < W; x++) {
-        const fg = st.fgDrops[x];
-        const bg = st.bgDrops[x];
-        const fgDy = Math.floor(fg.y) - y;
-        const bgDy = Math.floor(bg.y) - y;
-        const inFg = fgDy >= 0 && fgDy < fg.len;
-        const inBg = bgDy >= 0 && bgDy < bg.len;
-
-        const ffChar = st.ffGrid[y][x];
-        const welChar = st.welcomeGrid[y][x];
-        const isFfChar = ffSweep && st.revealedFf[y][x] === 1 && ffChar !== ' ';
-        const isWelChar = showWelcomePhase && st.revealedWelcome[y][x] === 1 && welChar !== ' ';
-        const inHalo = (ffSweep && hasNear(st.ffGrid, st.revealedFf, x, y)) ||
-                       (showWelcomePhase && hasNear(st.welcomeGrid, st.revealedWelcome, x, y));
-
-        let outChar = ' ';
-        let outAnsi = '';
-
-        if (isFfChar) {
-          outChar = ffChar;
-          outAnsi = st.ffCol[y][x];
-        } else if (isWelChar) {
-          outChar = welChar;
-          outAnsi = st.welcomeCol[y][x];
-        } else if (inHalo) {
+        const idx = rowOff + x, sFlag = st.stateBuf[idx];
+        let outChar = ' ', outAnsi = '';
+        if (sFlag === 1 || sFlag === 2) {
+          outChar = st.charBuf[idx];
+          outAnsi = st.ansiBuf[idx];
+        } else if ((x > 0 && st.stateBuf[idx - 1] === 1) || (x + 1 < W && st.stateBuf[idx + 1] === 1)) {
           outChar = ' ';
-        } else if (inFg) {
-          outChar = st.cellGlyph[y][x];
-          if (fgDy === 0) outAnsi = '\x1b[1;38;2;235;255;242m';
-          else if (fgDy === 1) outAnsi = '\x1b[1;38;2;130;255;165m';
-          else {
-            const t = Math.max(0, 1 - fgDy / fg.len);
-            outAnsi = `\x1b[38;2;0;${Math.round(45 + t * 185)};${Math.round(15 + t * 65)}m`;
+        } else {
+          const colStreams = st.streams[x];
+          let bestDist = 999, bestLen = 10, bestBright = false;
+          for (let si = 0; si < colStreams.length; si++) {
+            const s = colStreams[si], dy = (s.y | 0) - y;
+            if (dy >= 0 && dy < s.len && dy < bestDist) { bestDist = dy; bestLen = s.len; bestBright = s.bright; }
           }
-        } else if (inBg) {
-          outChar = st.cellGlyph[y][x];
-          const t = Math.max(0, 1 - bgDy / bg.len);
-          outAnsi = `\x1b[38;2;0;${Math.round(24 + t * 72)};${Math.round(8 + t * 24)}m`;
+          if (bestDist < 999) {
+            outChar = glyphs[st.cellIdx[idx]];
+            const pal = bestBright ? st.PAL_BRIGHT : st.PAL_DIM;
+            outAnsi = pal[Math.min(pal.length - 1, ((bestDist / bestLen) * pal.length) | 0)];
+          }
         }
-
-        if (outAnsi !== lastAnsi) {
-          rowStr += rst + outAnsi;
+        if (sFlag === 1) {
+          rowStr += `\x1b[${3 + x}G${rst}${outAnsi}${outChar}`;
           lastAnsi = outAnsi;
+        } else if (outChar === ' ') {
+          if (lastAnsi !== '') { rowStr += rst; lastAnsi = ''; }
+          rowStr += ' ';
+        } else {
+          if (outAnsi !== lastAnsi) { rowStr += (outAnsi.startsWith('\x1b[1;') ? outAnsi : rst + outAnsi); lastAnsi = outAnsi; }
+          rowStr += outChar;
         }
-        rowStr += outChar;
       }
-      lines.push(`${bCol}${box.v}${rst} ${rowStr}${rst} ${bCol}${box.v}${rst}`);
+      if (lastAnsi !== '') rowStr += rst;
+      lines.push(`${bCol}${box.v}${rst} ${rowStr}\x1b[${3 + W}G ${bCol}${box.v}${rst}`);
     }
-
-    lines.push(`${bCol}${box.bl}${box.h.repeat(Math.max(0, innerW))}${box.br}${rst}`);
+    lines.push(`${bCol}${box.bl}${box.h.repeat(innerW)}${box.br}${rst}`);
     return lines;
   }
 
@@ -1440,6 +1384,11 @@ async function runRenderer(cfg) {
 
   const voxels = isCitrus ? null : buildVoxels(activeLogo, lowPower);
   const sysLines = getSystemInfo();
+  renderPageFrame.cachedFastfetchRaw = '';
+  if (cfg.pageEnabled) {
+    try { renderPageFrame.cachedFastfetchRaw = execSync('fastfetch --pipe false --logo-padding-left 1', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); }
+    catch { try { renderPageFrame.cachedFastfetchRaw = execSync('fastfetch', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { renderPageFrame.cachedFastfetchRaw = '\x1b[1;32mfastfetch not found in PATH.\x1b[0m'; } }
+  }
 
   const detailLevelMap = {
     low: { resolution: 0.7, chars: '.,-~:;=!*#$@' },
@@ -1455,7 +1404,7 @@ async function runRenderer(cfg) {
   const totalWidth = W + infoWidth + 5;
   const prevFrame = [];
   let frameCount = 0;
-  const startTime = Date.now();
+  const startTime = performance.now();
   let running = true;
 
   suppressMotd();
@@ -1495,7 +1444,7 @@ async function runRenderer(cfg) {
 
   const renderFrame = () => {
     if (!running) return;
-    const elapsed = (Date.now() - startTime) / 1000;
+    const elapsed = (performance.now() - startTime) / 1000;
     if (cfg.pageEnabled) {
       const sp = cfg.animSpeed || 1.0;
       const doneAt = cfg.pageStyle === 'text-scramble' ? (4.8 / sp)
@@ -1511,16 +1460,7 @@ async function runRenderer(cfg) {
 
       if (cfg.pageFastfetch && elapsed >= doneAt) {
         if (!renderFrame.ffGrid) {
-          let rawFf = '';
-          try {
-            rawFf = execSync('fastfetch --pipe false --logo-padding-left 1', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-          } catch {
-            try {
-              rawFf = execSync('fastfetch', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-            } catch {
-              rawFf = '\x1b[1;33mfastfetch not installed or not found in PATH.\x1b[0m';
-            }
-          }
+          let rawFf = renderPageFrame.cachedFastfetchRaw || '\x1b[1;33mfastfetch not installed or not found in PATH.\x1b[0m';
 
           const vGrid = Array.from({ length: rows }, () => Array(innerW - 2).fill(' '));
           const vCol = Array.from({ length: rows }, () => Array(innerW - 2).fill(''));
