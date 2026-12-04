@@ -777,7 +777,7 @@ function renderPageFrame(cfg, elapsed, frameCount, box, theme) {
           for (let y = 0; y < H; y++) {
             if (grid[y][x] !== ' ') {
               const rowStagger = (y - firstY) * 0.045;
-              list.push({ x, targetY: y, y: -1.5 - (y - firstY) * 1.1, delay: colDelay + rowStagger, speed: colSpeed, char: grid[y][x], ansi: colGrid[y][x] || '\x1b[38;5;120m', lockedAt: -1, dissolveOrder: ((x * 13 + y * 29) % 100) / 100 });
+              list.push({ x, targetY: y, y: -1.5 - (y - firstY) * 1.1, delay: colDelay + rowStagger, speed: colSpeed, char: grid[y][x], ansi: colGrid[y][x] || '\x1b[38;5;120m', lockedAt: -1, dissolveOrder: Math.random()});
             }
           }
         }
@@ -820,74 +820,53 @@ function renderPageFrame(cfg, elapsed, frameCount, box, theme) {
     }
 
     st.stateBuf.fill(0);
-    const stepDropList = (list, dissolveStart, dissolveDur) => {
+    const stepDropList = (list, enterStart, enterDur, dissolveStart, dissolveDur) => {
       if (!list.length) return false;
+      const inProg = (elapsed - enterStart) / enterDur;
+      if (inProg < 0) return false;
       const fadeProg = elapsed > dissolveStart ? (elapsed - dissolveStart) / dissolveDur : -1;
       if (fadeProg >= 1.35) { list.length = 0; return false; }
       let anyLocked = false;
       for (let i = 0; i < list.length; i++) {
         const p = list[i];
         if (fadeProg >= 0) {
-          const dDelta = fadeProg - p.dissolveOrder * 0.85;
+          const dDelta = fadeProg - p.dissolveOrder * 0.90;
           if (dDelta > 0.42) continue;
           if (dDelta > 0) {
-            const dropY = (p.targetY + dDelta * 12) | 0;
-            if (dropY >= 0 && dropY < H) {
-              const idx = dropY * W + p.x;
-              st.stateBuf[idx] = 2;
-              st.charBuf[idx] = glyphs[Math.abs((elapsed * 45 + p.x * 7 + dropY * 11) | 0) % gLen];
-              st.ansiBuf[idx] = dDelta < 0.2 ? '\x1b[38;5;34m' : '\x1b[38;5;22m';
-            }
+            const idx = p.targetY * W + p.x;
+            st.stateBuf[idx] = 1;
+            st.charBuf[idx] = glyphs[Math.abs((elapsed * 45 + p.x * 17 + p.targetY * 23) | 0) % gLen];
+            st.ansiBuf[idx] = dDelta < 0.20 ? '\x1b[1;38;5;46m' : '\x1b[38;5;34m';
             continue;
           }
         }
-        if (p.lockedAt >= 0) {
-          anyLocked = true;
-          const idx = p.targetY * W + p.x, age = (elapsed - p.lockedAt) * speed;
-          st.stateBuf[idx] = 1;
-          if (age < 0.22) {
-            st.charBuf[idx] = glyphs[Math.abs((elapsed * 55 + p.x * 7 + p.targetY * 11) | 0) % gLen];
-            st.ansiBuf[idx] = '\x1b[1;38;5;46m';
-          } else {
-            st.charBuf[idx] = p.char;
-            st.ansiBuf[idx] = p.ansi;
-          }
-          continue;
-        }
-        if (elapsed < p.delay) continue;
-        p.y += p.speed * dt;
-        if (p.y >= p.targetY) {
-          p.y = p.targetY; p.lockedAt = elapsed; anyLocked = true;
-          const idx = p.targetY * W + p.x;
-          st.stateBuf[idx] = 1;
-          st.charBuf[idx] = glyphs[Math.abs((elapsed * 55 + p.x * 7 + p.targetY * 11) | 0) % gLen];
-          st.ansiBuf[idx] = '\x1b[1;38;5;255m';
-        } else {
-          const iy = p.y | 0;
-          if (iy >= 0 && iy < H) {
-            const idx = iy * W + p.x;
-            st.stateBuf[idx] = 2;
-            st.charBuf[idx] = glyphs[Math.abs((elapsed * 55 + p.x * 5 + iy * 9) | 0) % gLen];
-            st.ansiBuf[idx] = '\x1b[1;38;5;120m';
-          }
-          const ty = iy - 1;
-          if (ty >= 0 && ty < H && st.stateBuf[ty * W + p.x] === 0) {
-            const tidx = ty * W + p.x;
-            st.stateBuf[tidx] = 2;
-            st.charBuf[tidx] = glyphs[Math.abs((elapsed * 50 + p.x * 7 + ty * 11) | 0) % gLen];
-            st.ansiBuf[tidx] = '\x1b[38;5;46m';
+        if (inProg < 1.35) {
+          const eDelta = inProg - p.dissolveOrder * 0.90;
+          if (eDelta <= 0) continue;
+          if (eDelta < 0.42) {
+            const idx = p.targetY * W + p.x;
+            st.stateBuf[idx] = 1;
+            st.charBuf[idx] = glyphs[Math.abs((elapsed * 45 + p.x * 17 + p.targetY * 23) | 0) % gLen];
+            st.ansiBuf[idx] = eDelta < 0.20 ? '\x1b[38;5;34m' : '\x1b[1;38;5;46m';
+            continue;
           }
         }
+        anyLocked = true;
+        const idx = p.targetY * W + p.x;
+        st.stateBuf[idx] = 1;
+        st.charBuf[idx] = p.char;
+        st.ansiBuf[idx] = (list === st.ffParticles)
+          ? (p.ansi.includes('1;') ? '\x1b[1;38;5;46m' : '\x1b[1;38;5;120m')
+          : p.ansi;
       }
       return anyLocked;
     };
 
-    stepDropList(st.welParticles, 5.0 / speed, 1.3 / speed);
-    stepDropList(st.ffParticles, 14.5 / speed, 1.8 / speed);
-
+    stepDropList(st.welParticles, 0.2 / speed, 1.6 / speed, 5.0 / speed, 1.6 / speed);
+    stepDropList(st.ffParticles, 6.2 / speed, 2.2 / speed, 15.5 / speed, 2.0 / speed);
     const lines = [`${bCol}${box.tl}${box.h.repeat(innerW)}${box.tr}${rst}`];
     for (let y = 0; y < H; y++) {
-      let rowStr = '', lastAnsi = '';
+      let rowStr = '', lastAnsi = '', curX = 0;
       const rowOff = y * W;
       for (let x = 0; x < W; x++) {
         const idx = rowOff + x, sFlag = st.stateBuf[idx];
@@ -911,14 +890,18 @@ function renderPageFrame(cfg, elapsed, frameCount, box, theme) {
           }
         }
         if (sFlag === 1) {
-          rowStr += `\x1b[${3 + x}G${rst}${outAnsi}${outChar}`;
-          lastAnsi = outAnsi;
+          if (curX !== x) { rowStr += `\x1b[${3 + x}G`; curX = x; }
+          if (outAnsi !== lastAnsi) { rowStr += rst + outAnsi; lastAnsi = outAnsi; }
+          rowStr += outChar;
+          curX++;
         } else if (outChar === ' ') {
           if (lastAnsi !== '') { rowStr += rst; lastAnsi = ''; }
           rowStr += ' ';
+          curX++;
         } else {
           if (outAnsi !== lastAnsi) { rowStr += (outAnsi.startsWith('\x1b[1;') ? outAnsi : rst + outAnsi); lastAnsi = outAnsi; }
           rowStr += outChar;
+          curX++;
         }
       }
       if (lastAnsi !== '') rowStr += rst;
@@ -1386,8 +1369,12 @@ async function runRenderer(cfg) {
   const sysLines = getSystemInfo();
   renderPageFrame.cachedFastfetchRaw = '';
   if (cfg.pageEnabled) {
-    try { renderPageFrame.cachedFastfetchRaw = execSync('fastfetch --pipe false --logo-padding-left 1', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); }
-    catch { try { renderPageFrame.cachedFastfetchRaw = execSync('fastfetch', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { renderPageFrame.cachedFastfetchRaw = '\x1b[1;32mfastfetch not found in PATH.\x1b[0m'; } }
+    const ffCache = `/tmp/.ff_motd_${process.env.USER || 'user'}`;
+    try { if (existsSync(ffCache)) renderPageFrame.cachedFastfetchRaw = readFileSync(ffCache, 'utf8'); } catch {}
+    if (!renderPageFrame.cachedFastfetchRaw) {
+      try { renderPageFrame.cachedFastfetchRaw = execSync('fastfetch --pipe false --logo-padding-left 1', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch {}
+    }
+    if (!renderPageFrame.cachedFastfetchRaw) renderPageFrame.cachedFastfetchRaw = sysLines.join('\n');
   }
 
   const detailLevelMap = {
@@ -1583,9 +1570,9 @@ async function runRenderer(cfg) {
         }
       }
       out += '\x1b[?2026l';
-      process.stdout.write(isNoColor ? out.replace(/\x1b\[[0-9;]*m/g, '') : out);
+      const ok = process.stdout.write(isNoColor ? out.replace(/\x1b\[[0-9;]*m/g, '') : out);
       frameCount++;
-      return;
+      return ok;
     }
     const speedMult = cfg.animSpeed || 1.0;
     let rotY = 0, rotX = 0, rotZ = 0, offsetY = 0, scale = 1.0;
@@ -1881,9 +1868,15 @@ async function runRenderer(cfg) {
     frameCount++;
   };
 
-  const frameDuration = 1000 / (cfg.fps || 45);
-  setInterval(renderFrame, frameDuration);
-  renderFrame();
+  const frameDuration = 1000 / (cfg.fps || 30);
+  const tick = () => {
+    const t0 = performance.now();
+    const ok = renderFrame();
+    const next = () => setTimeout(tick, Math.max(4, frameDuration - (performance.now() - t0)));
+    if (ok === false) process.stdout.once('drain', next);
+    else next();
+  };
+  tick();
 }
 
 // Main CLI Entrypoint
