@@ -61,3 +61,9 @@ fi
 
 echo "✅ Installation complete!"
 echo "👉 Run 'sbc-fetch' to launch now, or 'sbc-fetch config' to customize settings."
+
+
+mkdir -p /etc/ssh/sshd_config.d
+printf "PrintMotd no\nPrintLastLog no\n" > /etc/ssh/sshd_config.d/95-no-motd.conf
+sed -i "s/^\([^#]*pam_motd\.so.*\)$/# \1/" /etc/pam.d/* 2>/dev/null || true
+systemctl restart ssh 2>/dev/null || true
